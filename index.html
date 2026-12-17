@@ -1,0 +1,1667 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Včelársky denník</title>
+  <!-- Tailwind CSS pre moderný a responzívny dizajn -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts - Inter -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- SheetJS (xlsx) pre export do skutočného Excel súboru -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            honey: {
+              50: '#fffbeb',
+              100: '#fef3c7',
+              200: '#fde68a',
+              300: '#fcd34d',
+              400: '#fbbf24',
+              500: '#f59e0b',
+              600: '#d97706',
+              700: '#b45309',
+              800: '#92400e',
+              900: '#78350f',
+            },
+            forest: {
+              50: '#f0fdf4',
+              600: '#16a34a',
+              700: '#15803d',
+              800: '#166534',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #fdfbf7;
+      background-image: radial-gradient(#f59e0b18 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+    /* Vlastné štýlovanie zaškrtávacích políčok pre lepšiu prácu v teréne */
+    .hive-checkbox:checked + .hive-checkbox-card {
+      background-color: #fef3c7;
+      border-color: #d97706;
+      color: #78350f;
+      box-shadow: 0 2px 6px rgba(217, 119, 6, 0.2);
+    }
+    .hive-checkbox:checked + .hive-checkbox-card .check-indicator {
+      background-color: #d97706;
+      border-color: #d97706;
+      color: white;
+    }
+    .check-indicator svg {
+      opacity: 0;
+      transform: scale(0.6);
+      transition: all 0.15s ease-in-out;
+    }
+    .hive-checkbox:checked + .hive-checkbox-card .check-indicator svg {
+      opacity: 1;
+      transform: scale(1);
+    }
+    /* Toast notifikácia */
+    @keyframes slideIn {
+      from { transform: translateY(100%); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .toast-enter {
+      animation: slideIn 0.25s ease-out forwards;
+    }
+    /* Skrytie scrollbarov pre horizontálnu tabuľku na mobile */
+    .custom-scrollbar::-webkit-scrollbar {
+      height: 8px;
+      width: 8px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #fef3c7;
+      border-radius: 9999px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #d97706;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="text-stone-800 antialiased min-h-screen flex flex-col">
+
+  <!-- Horná hlavička -->
+  <header class="bg-gradient-to-r from-amber-700 via-amber-600 to-yellow-600 text-white shadow-lg sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3 sm:py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <!-- SVG ikona včelieho plástu -->
+        <div class="bg-amber-900/30 p-2 rounded-xl border border-amber-300/30 shrink-0">
+          <svg class="w-7 h-7 text-amber-100" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2l5.5 3.18v6.35L12 14.7l-5.5-3.17V5.18L12 2zm0 2.3L8.5 6.32v4.05L12 12.4l3.5-2.03V6.32L12 4.3zm6.5 8.15L22 14.48v6.34L18.5 22.8l-5.5-3.17v-6.35l5.5-3.17zm-13 0l5.5 3.17v6.35L5.5 22.8 2 20.82v-6.34l3.5-2.03z"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight leading-tight">Včelársky denník</h1>
+          <p class="text-xs sm:text-sm text-amber-100/90">Evidencia prehliadok s exportom do Excelu</p>
+        </div>
+      </div>
+
+      <!-- Rýchle exportné a zálohovacie tlačidlá v hlavičke -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btnExportXlsxTop" type="button" class="inline-flex items-center gap-2 bg-emerald-700 hover:bg-emerald-800 active:scale-95 text-white font-semibold px-3.5 py-2 rounded-xl shadow transition text-sm">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+          </svg>
+          Exportovať do Excelu (.xlsx)
+        </button>
+        <button id="btnExportCsvTop" type="button" class="inline-flex items-center gap-1.5 bg-white/15 hover:bg-white/25 border border-white/25 active:scale-95 text-white font-medium px-3 py-2 rounded-xl transition text-sm">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+          </svg>
+          CSV
+        </button>
+        <button id="btnBackupJson" type="button" title="Stiahnuť kompletnú zálohu (.json) na uloženie na Google Disk" class="inline-flex items-center gap-1.5 bg-amber-900/40 hover:bg-amber-900/60 border border-amber-200/40 active:scale-95 text-amber-50 font-medium px-3 py-2 rounded-xl transition text-sm">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/>
+          </svg>
+          Záloha (.json)
+        </button>
+        <button id="btnRestoreJson" type="button" title="Nahrať zálohu (.json) z Google Disku alebo počítača" class="inline-flex items-center gap-1.5 bg-amber-900/40 hover:bg-amber-900/60 border border-amber-200/40 active:scale-95 text-amber-50 font-medium px-3 py-2 rounded-xl transition text-sm">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+          </svg>
+          Obnoviť zálohu
+        </button>
+        <input type="file" id="restoreJsonInput" accept=".json,application/json" class="hidden">
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl w-full mx-auto px-4 py-6 space-y-6 flex-grow">
+
+    <!-- 1. Horný panel: Prepínanie Stanovišťa a Čísla úľa -->
+    <section class="bg-white rounded-2xl shadow-sm border border-amber-200/80 p-4 sm:p-5">
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+        <!-- Stanovište -->
+        <div class="md:col-span-6 lg:col-span-5">
+          <label for="topApiary" class="block text-sm font-semibold text-amber-950 mb-1.5 flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+            Stanovište
+          </label>
+          <div class="flex gap-2">
+            <select id="topApiary" class="w-full rounded-xl border border-amber-300 bg-amber-50/40 px-3.5 py-2.5 text-stone-800 font-medium focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500 transition">
+              <!-- Naplní sa cez JS -->
+            </select>
+            <button id="btnManageApiaries" type="button" title="Pridať, upraviť alebo zmazať stanovištia" class="shrink-0 inline-flex items-center justify-center gap-1.5 bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 font-semibold px-3.5 rounded-xl transition active:scale-95 text-sm">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+              </svg>
+              <span>Spravovať</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Číslo úľa -->
+        <div class="md:col-span-4 lg:col-span-4">
+          <label for="topHive" class="block text-sm font-semibold text-amber-950 mb-1.5 flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span>
+            Číslo úľa
+          </label>
+          <div class="flex gap-2">
+            <select id="topHive" class="w-full rounded-xl border border-blue-200 bg-blue-50/40 px-3.5 py-2.5 text-stone-800 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition">
+              <!-- Naplní sa podľa vybraného stanovišťa cez JS -->
+            </select>
+            <button id="btnManageHives" type="button" title="Pridať, upraviť alebo zmazať úle pre toto stanovište" class="shrink-0 inline-flex items-center justify-center gap-1.5 bg-blue-100 hover:bg-blue-200 text-blue-950 border border-blue-300 font-semibold px-3.5 rounded-xl transition active:scale-95 text-sm">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+              </svg>
+              <span>Spravovať</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Rýchly súhrn (KPI karty) -->
+    <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div class="bg-white rounded-2xl border border-amber-200/70 shadow-sm p-4 flex items-center gap-4">
+        <div class="w-12 h-12 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+          </svg>
+        </div>
+        <div>
+          <p class="text-xs font-medium text-stone-500 uppercase tracking-wider">Počet prehliadok</p>
+          <p id="statTotalInspections" class="text-2xl font-extrabold text-stone-800">0</p>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-amber-200/70 shadow-sm p-4 flex items-center gap-4">
+        <div class="w-12 h-12 rounded-xl bg-yellow-100 text-yellow-700 flex items-center justify-center shrink-0">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/>
+          </svg>
+        </div>
+        <div>
+          <p class="text-xs font-medium text-stone-500 uppercase tracking-wider">Celkový vytočený med</p>
+          <p id="statTotalHoney" class="text-2xl font-extrabold text-amber-700">0.00 kg</p>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-amber-200/70 shadow-sm p-4 flex items-center gap-4">
+        <div class="w-12 h-12 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/>
+          </svg>
+        </div>
+        <div>
+          <p class="text-xs font-medium text-stone-500 uppercase tracking-wider">Priem. plodové rámiky</p>
+          <p id="statAvgBrood" class="text-2xl font-extrabold text-sky-800">0.0</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Formulár prehliadky (24 položiek presne podľa zadania) -->
+    <form id="inspectionForm" class="bg-white rounded-2xl shadow-md border border-amber-200/80 overflow-hidden">
+      <div class="bg-amber-50/80 border-b border-amber-200 px-5 py-3.5 flex items-center justify-between">
+        <h2 class="text-lg font-bold text-amber-950 flex items-center gap-2">
+          <span>📋</span> Záznam prehliadky včelstva
+        </h2>
+        <button type="button" id="btnResetForm" class="text-xs font-semibold text-amber-800 hover:text-amber-950 bg-amber-100 hover:bg-amber-200 px-3 py-1.5 rounded-lg transition">
+          Vyčistiť formulár
+        </button>
+      </div>
+
+      <div class="p-4 sm:p-6 space-y-6">
+
+        <!-- Skupina A: Základné údaje -->
+        <div class="rounded-2xl border border-blue-200/70 bg-blue-50/30 p-4">
+          <h3 class="text-sm font-bold text-blue-900 uppercase tracking-wider mb-3">1. Základné údaje a stav rodiny</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div>
+              <label for="f_datumPrehliadky" class="block text-sm font-medium text-stone-700 mb-1">dátum prehliadky</label>
+              <input type="date" id="f_datumPrehliadky" required class="w-full rounded-xl border border-blue-200 bg-white px-3 py-2.5 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+            </div>
+            <div>
+              <label for="f_cisloUla" class="block text-sm font-medium text-stone-700 mb-1">číslo úľa</label>
+              <select id="f_cisloUla" class="w-full rounded-xl border border-blue-200 bg-white px-3 py-2.5 text-sm font-semibold focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                <!-- Synchronizované s horným výberom -->
+              </select>
+            </div>
+            <div>
+              <label for="f_nalada" class="block text-sm font-medium text-stone-700 mb-1">nálada včelstva</label>
+              <select id="f_nalada" class="w-full rounded-xl border border-orange-200 bg-orange-50/40 px-3 py-2.5 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                <option value="kľudné">kľudné</option>
+                <option value="mierne nervózne">mierne nervózne</option>
+                <option value="agresívne">agresívne</option>
+                <option value="bodavé">bodavé</option>
+              </select>
+            </div>
+            <div>
+              <label for="f_sila" class="block text-sm font-medium text-stone-700 mb-1">sila rodiny</label>
+              <select id="f_sila" class="w-full rounded-xl border border-orange-200 bg-orange-50/40 px-3 py-2.5 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                <option value="slabá">slabá</option>
+                <option value="stredná">stredná</option>
+                <option value="silná" selected>silná</option>
+                <option value="veľmi silná">veľmi silná</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Skupina B: Matka -->
+        <div class="rounded-2xl border border-emerald-200/80 bg-emerald-50/30 p-4">
+          <h3 class="text-sm font-bold text-emerald-900 uppercase tracking-wider mb-3">2. Matka</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+            <!-- Checkbox matka -->
+            <div>
+              <span class="block text-sm font-medium text-stone-700 mb-1">prítomnosť</span>
+              <label class="cursor-pointer block select-none">
+                <input type="checkbox" id="f_matka" class="hive-checkbox sr-only">
+                <div class="hive-checkbox-card flex items-center gap-3 px-4 py-2.5 rounded-xl border-2 border-emerald-200 bg-white transition hover:border-emerald-400">
+                  <div class="check-indicator w-6 h-6 rounded-md border-2 border-emerald-300 bg-emerald-50 flex items-center justify-center shrink-0 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                  </div>
+                  <span class="font-semibold text-sm">matka</span>
+                </div>
+              </label>
+            </div>
+            <div>
+              <label for="f_matkaLinia" class="block text-sm font-medium text-stone-700 mb-1">matka - línia</label>
+              <input type="text" id="f_matkaLinia" placeholder="napr. Sklenar, Singer..." class="w-full rounded-xl border border-emerald-200 bg-white px-3 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+            </div>
+            <div>
+              <label for="f_matkaFarba" class="block text-sm font-medium text-stone-700 mb-1">matka - farba</label>
+              <select id="f_matkaFarba" class="w-full rounded-xl border border-emerald-200 bg-white px-3 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                <option value="neoznačená">neoznačená</option>
+                <option value="modrá">modrá</option>
+                <option value="biela">biela</option>
+                <option value="žltá">žltá</option>
+                <option value="červená">červená</option>
+                <option value="zelená">zelená</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Skupina C: Rýchle zaznačovacie okienka (Plod a zásoby) -->
+        <div class="rounded-2xl border border-amber-200 bg-amber-50/40 p-4">
+          <h3 class="text-sm font-bold text-amber-900 uppercase tracking-wider mb-3">3. Plod a zásoby (kliknutím zaškrtni)</h3>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <!-- Matečníky -->
+            <label class="cursor-pointer select-none">
+              <input type="checkbox" id="f_matecniky" class="hive-checkbox sr-only">
+              <div class="hive-checkbox-card flex items-center gap-3 p-3.5 rounded-xl border-2 border-amber-200 bg-white transition hover:border-amber-400">
+                <div class="check-indicator w-6 h-6 rounded-md border-2 border-amber-300 bg-amber-50 flex items-center justify-center shrink-0 transition">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                </div>
+                <span class="font-semibold text-sm leading-tight">matečníky</span>
+              </div>
+            </label>
+            <!-- Vajíčka -->
+            <label class="cursor-pointer select-none">
+              <input type="checkbox" id="f_vajicka" class="hive-checkbox sr-only">
+              <div class="hive-checkbox-card flex items-center gap-3 p-3.5 rounded-xl border-2 border-amber-200 bg-white transition hover:border-amber-400">
+                <div class="check-indicator w-6 h-6 rounded-md border-2 border-amber-300 bg-amber-50 flex items-center justify-center shrink-0 transition">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                </div>
+                <span class="font-semibold text-sm leading-tight">vajíčka</span>
+              </div>
+            </label>
+            <!-- Plod otvorený -->
+            <label class="cursor-pointer select-none">
+              <input type="checkbox" id="f_plodOtvoreny" class="hive-checkbox sr-only">
+              <div class="hive-checkbox-card flex items-center gap-3 p-3.5 rounded-xl border-2 border-amber-200 bg-white transition hover:border-amber-400">
+                <div class="check-indicator w-6 h-6 rounded-md border-2 border-amber-300 bg-amber-50 flex items-center justify-center shrink-0 transition">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                </div>
+                <span class="font-semibold text-sm leading-tight">plod otvorený</span>
+              </div>
+            </label>
+            <!-- Plod zatvorený -->
+            <label class="cursor-pointer select-none">
+              <input type="checkbox" id="f_plodZatvoreny" class="hive-checkbox sr-only">
+              <div class="hive-checkbox-card flex items-center gap-3 p-3.5 rounded-xl border-2 border-amber-200 bg-white transition hover:border-amber-400">
+                <div class="check-indicator w-6 h-6 rounded-md border-2 border-amber-300 bg-amber-50 flex items-center justify-center shrink-0 transition">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                </div>
+                <span class="font-semibold text-sm leading-tight">plod zatvorený</span>
+              </div>
+            </label>
+            <!-- Plod trúdi -->
+            <label class="cursor-pointer select-none">
+              <input type="checkbox" id="f_plodTrudi" class="hive-checkbox sr-only">
+              <div class="hive-checkbox-card flex items-center gap-3 p-3.5 rounded-xl border-2 border-amber-200 bg-white transition hover:border-amber-400">
+                <div class="check-indicator w-6 h-6 rounded-md border-2 border-amber-300 bg-amber-50 flex items-center justify-center shrink-0 transition">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                </div>
+                <span class="font-semibold text-sm leading-tight">plod trúdi</span>
+              </div>
+            </label>
+            <!-- Sladina -->
+            <label class="cursor-pointer select-none">
+              <input type="checkbox" id="f_sladina" class="hive-checkbox sr-only">
+              <div class="hive-checkbox-card flex items-center gap-3 p-3.5 rounded-xl border-2 border-amber-200 bg-white transition hover:border-amber-400">
+                <div class="check-indicator w-6 h-6 rounded-md border-2 border-amber-300 bg-amber-50 flex items-center justify-center shrink-0 transition">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                </div>
+                <span class="font-semibold text-sm leading-tight">sladina</span>
+              </div>
+            </label>
+            <!-- Med zaviečkovaný -->
+            <label class="cursor-pointer select-none">
+              <input type="checkbox" id="f_medZavieckovany" class="hive-checkbox sr-only">
+              <div class="hive-checkbox-card flex items-center gap-3 p-3.5 rounded-xl border-2 border-amber-200 bg-white transition hover:border-amber-400">
+                <div class="check-indicator w-6 h-6 rounded-md border-2 border-amber-300 bg-amber-50 flex items-center justify-center shrink-0 transition">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                </div>
+                <span class="font-semibold text-sm leading-tight">med zaviečkovaný</span>
+              </div>
+            </label>
+            <!-- Perga -->
+            <label class="cursor-pointer select-none">
+              <input type="checkbox" id="f_perga" class="hive-checkbox sr-only">
+              <div class="hive-checkbox-card flex items-center gap-3 p-3.5 rounded-xl border-2 border-amber-200 bg-white transition hover:border-amber-400">
+                <div class="check-indicator w-6 h-6 rounded-md border-2 border-amber-300 bg-amber-50 flex items-center justify-center shrink-0 transition">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                </div>
+                <span class="font-semibold text-sm leading-tight">perga</span>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <!-- Skupina D: Nádstavky a rámiky -->
+        <div class="rounded-2xl border border-sky-200 bg-sky-50/30 p-4">
+          <h3 class="text-sm font-bold text-sky-900 uppercase tracking-wider mb-3">4. Nádstavky a rámiky (počty)</h3>
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            <div>
+              <label for="f_kolkoNadstavkov" class="block text-xs font-semibold text-stone-700 mb-1">koľko nádstavkov</label>
+              <input type="number" min="0" step="1" id="f_kolkoNadstavkov" placeholder="0" class="w-full rounded-xl border border-sky-200 bg-white px-3 py-2.5 text-sm font-semibold focus:ring-2 focus:ring-sky-500 focus:outline-none">
+            </div>
+            <div>
+              <label for="f_kolkoRamikov" class="block text-xs font-semibold text-stone-700 mb-1">koľko rámikov</label>
+              <input type="number" min="0" step="1" id="f_kolkoRamikov" placeholder="0" class="w-full rounded-xl border border-sky-200 bg-white px-3 py-2.5 text-sm font-semibold focus:ring-2 focus:ring-sky-500 focus:outline-none">
+            </div>
+            <div>
+              <label for="f_ramikySPlodom" class="block text-xs font-semibold text-stone-700 mb-1">rámiky s plodom</label>
+              <input type="number" min="0" step="1" id="f_ramikySPlodom" placeholder="0" class="w-full rounded-xl border border-sky-200 bg-white px-3 py-2.5 text-sm font-semibold focus:ring-2 focus:ring-sky-500 focus:outline-none">
+            </div>
+            <div>
+              <label for="f_ramikySMedom" class="block text-xs font-semibold text-stone-700 mb-1">rámiky s medom</label>
+              <input type="number" min="0" step="1" id="f_ramikySMedom" placeholder="0" class="w-full rounded-xl border border-sky-200 bg-white px-3 py-2.5 text-sm font-semibold focus:ring-2 focus:ring-sky-500 focus:outline-none">
+            </div>
+            <div>
+              <label for="f_ramikySPelom" class="block text-xs font-semibold text-stone-700 mb-1">rámiky s peľom</label>
+              <input type="number" min="0" step="1" id="f_ramikySPelom" placeholder="0" class="w-full rounded-xl border border-sky-200 bg-white px-3 py-2.5 text-sm font-semibold focus:ring-2 focus:ring-sky-500 focus:outline-none">
+            </div>
+            <div>
+              <label for="f_noveMedzisteny" class="block text-xs font-semibold text-stone-700 mb-1">nové medzisteny</label>
+              <input type="number" min="0" step="1" id="f_noveMedzisteny" placeholder="0" class="w-full rounded-xl border border-sky-200 bg-white px-3 py-2.5 text-sm font-semibold focus:ring-2 focus:ring-sky-500 focus:outline-none">
+            </div>
+          </div>
+        </div>
+
+        <!-- Červená kolónka POZOR s poznámkou -->
+        <div class="rounded-2xl border-2 border-red-400 bg-red-50/70 p-4">
+          <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+            <label for="f_pozorPoznamka" class="shrink-0 inline-flex items-center justify-center gap-1.5 bg-red-600 text-white font-extrabold text-sm uppercase tracking-wider px-4 py-2.5 rounded-xl shadow-sm">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+              </svg>
+              POZOR
+            </label>
+            <input type="text" id="f_pozorPoznamka" placeholder="Zapíš dôležitú poznámku alebo upozornenie k úľu..." class="flex-grow w-full rounded-xl border border-red-300 bg-white px-3.5 py-2.5 text-sm text-red-950 placeholder:text-red-400 font-medium focus:ring-2 focus:ring-red-500 focus:border-red-500 focus:outline-none">
+          </div>
+        </div>
+
+        <!-- Skupina E: Medobranie -->
+        <div class="rounded-2xl border border-yellow-300 bg-yellow-50/50 p-4">
+          <h3 class="text-sm font-bold text-yellow-900 uppercase tracking-wider mb-3">5. Medobranie</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label for="f_medobranieDatum" class="block text-sm font-medium text-stone-700 mb-1">medobranie - dátum</label>
+              <input type="date" id="f_medobranieDatum" class="w-full rounded-xl border border-yellow-300 bg-white px-3 py-2.5 text-sm focus:ring-2 focus:ring-yellow-500 focus:outline-none">
+            </div>
+            <div>
+              <label for="f_pocetZavieckovanych" class="block text-sm font-medium text-stone-700 mb-1">počet zaviečkovaných rámikov</label>
+              <input type="number" min="0" step="1" id="f_pocetZavieckovanych" placeholder="0" class="w-full rounded-xl border border-yellow-300 bg-white px-3 py-2.5 text-sm font-semibold focus:ring-2 focus:ring-yellow-500 focus:outline-none">
+            </div>
+            <div>
+              <label for="f_mnozstvoMedu" class="block text-sm font-medium text-stone-700 mb-1">množstvo vytočeného medu (kg)</label>
+              <input type="number" min="0" step="0.01" id="f_mnozstvoMedu" placeholder="0.00" class="w-full rounded-xl border border-yellow-300 bg-white px-3 py-2.5 text-sm font-semibold focus:ring-2 focus:ring-yellow-500 focus:outline-none">
+            </div>
+          </div>
+        </div>
+
+        <!-- Tlačidlo uloženia -->
+        <div class="pt-2 flex flex-col sm:flex-row gap-3 justify-end">
+          <button type="submit" id="btnSubmitForm" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-amber-600 hover:bg-amber-700 active:scale-95 text-white font-bold text-base px-8 py-3.5 rounded-xl shadow-md transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+            </svg>
+            <span id="btnSubmitText">Uložiť prehliadku</span>
+          </button>
+        </div>
+      </div>
+    </form>
+
+    <!-- 4. História záznamov a filtrovanie -->
+    <section class="bg-white rounded-2xl shadow-md border border-amber-200/80 overflow-hidden">
+      <div class="bg-stone-50 border-b border-stone-200 px-5 py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div>
+          <h2 class="text-lg font-bold text-stone-800">História uložených prehliadok</h2>
+          <p class="text-xs text-stone-500">Všetky záznamy sa automaticky ukladajú v tomto prehliadači a po exporte sa otvoria v Exceli.</p>
+        </div>
+        <!-- Filtre a export -->
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="filterApiary" class="rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs font-medium text-stone-700 focus:outline-none focus:ring-2 focus:ring-amber-500">
+            <option value="ALL">Všetky stanovištia</option>
+          </select>
+          <select id="filterHive" class="rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs font-medium text-stone-700 focus:outline-none focus:ring-2 focus:ring-amber-500">
+            <option value="ALL">Všetky úle</option>
+          </select>
+          <button id="btnExportXlsxBottom" type="button" class="inline-flex items-center gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white font-semibold px-3.5 py-2 rounded-xl text-xs transition active:scale-95">
+            Excel (.xlsx)
+          </button>
+          <button id="btnExportCsvBottom" type="button" class="inline-flex items-center gap-1.5 bg-stone-200 hover:bg-stone-300 text-stone-800 font-semibold px-3 py-2 rounded-xl text-xs transition active:scale-95">
+            CSV (;)
+          </button>
+        </div>
+      </div>
+
+      <!-- Tabuľka záznamov -->
+      <div class="overflow-x-auto custom-scrollbar">
+        <table class="w-full text-left border-collapse min-w-[1100px]">
+          <thead>
+            <tr class="bg-amber-100/70 text-amber-950 text-xs uppercase tracking-wider border-b border-amber-200">
+              <th class="px-4 py-3 font-bold">Stanovište</th>
+              <th class="px-3 py-3 font-bold">Číslo úľa</th>
+              <th class="px-3 py-3 font-bold">Dátum</th>
+              <th class="px-3 py-3 font-bold">Nálada / Sila</th>
+              <th class="px-3 py-3 font-bold">Matka</th>
+              <th class="px-3 py-3 font-bold">Zistenia (✓)</th>
+              <th class="px-3 py-3 font-bold text-center">Nádst. / Rám.</th>
+              <th class="px-3 py-3 font-bold text-center">Plod / Med / Peľ</th>
+              <th class="px-3 py-3 font-bold text-right">Medobranie</th>
+              <th class="px-4 py-3 font-bold text-right">Akcie</th>
+            </tr>
+          </thead>
+          <tbody id="recordsTableBody" class="divide-y divide-stone-200 text-sm">
+            <!-- Riadky sa naplnia dynamicky cez JS -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Prázdny stav tabuľky -->
+      <div id="emptyState" class="hidden py-12 px-4 text-center">
+        <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-amber-100 text-amber-600 mb-3">
+          <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+          </svg>
+        </div>
+        <p class="font-bold text-stone-700">Zatiaľ nemáš žiadne uložené prehliadky</p>
+        <p class="text-xs text-stone-500 mt-1">Vyplň formulár vyššie a klikni na „Uložiť prehliadku“.</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modálne okno pre správu stanovíšť (pridanie, premenovanie, zmazanie) -->
+  <div id="apiaryModal" class="fixed inset-0 z-50 hidden bg-stone-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-amber-200 max-w-lg w-full p-5 sm:p-6 space-y-5 max-h-[90vh] flex flex-col">
+      <div class="flex items-center justify-between border-b border-amber-100 pb-3">
+        <div>
+          <h3 class="text-lg font-bold text-amber-950">Spravovať stanovištia</h3>
+          <p class="text-xs text-stone-500 mt-0.5">Klikni na názov a prepíš ho, pridaj nové stanovište alebo ho zmaž.</p>
+        </div>
+        <button id="btnCloseApiaryModal" type="button" title="Zavrieť" class="text-stone-400 hover:text-stone-700 p-1 rounded-lg transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Pridanie nového stanovišťa -->
+      <div class="flex gap-2">
+        <input type="text" id="newApiaryInput" placeholder="Názov nového stanovišťa (napr. Lesná lúka)..." class="flex-grow rounded-xl border border-amber-300 bg-amber-50/30 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none">
+        <button id="btnSaveApiary" type="button" class="shrink-0 px-4 py-2.5 rounded-xl text-sm font-bold bg-amber-600 hover:bg-amber-700 text-white transition active:scale-95">
+          + Pridať
+        </button>
+      </div>
+
+      <!-- Zoznam existujúcich stanovíšť s možnosťou priameho prepísania a zmazania -->
+      <div id="apiaryListContainer" class="overflow-y-auto custom-scrollbar space-y-2.5 pr-1 flex-grow">
+        <!-- Naplní sa dynamicky cez JS -->
+      </div>
+
+      <div class="flex justify-end pt-2 border-t border-stone-100">
+        <button id="btnDoneApiaryModal" type="button" class="px-5 py-2.5 rounded-xl text-sm font-bold bg-stone-800 hover:bg-stone-900 text-white transition active:scale-95">
+          Hotovo
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modálne okno pre správu úľov pre konkrétne stanovište -->
+  <div id="hiveModal" class="fixed inset-0 z-50 hidden bg-stone-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-blue-200 max-w-lg w-full p-5 sm:p-6 space-y-5 max-h-[90vh] flex flex-col">
+      <div class="flex items-center justify-between border-b border-blue-100 pb-3">
+        <div>
+          <h3 class="text-lg font-bold text-blue-950">Spravovať úle – <span id="hiveModalApiaryName" class="text-amber-700"></span></h3>
+          <p class="text-xs text-stone-500 mt-0.5">Klikni na číslo/názov úľa a prepíš ho, pridaj nový úľ alebo ho zmaž.</p>
+        </div>
+        <button id="btnCloseHiveModal" type="button" title="Zavrieť" class="text-stone-400 hover:text-stone-700 p-1 rounded-lg transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Pridanie nového úľa -->
+      <div class="flex gap-2">
+        <input type="text" id="newHiveInput" placeholder="Napr. Úľ 21 alebo Oddelok A..." class="flex-grow rounded-xl border border-blue-300 bg-blue-50/30 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+        <button id="btnSaveHive" type="button" class="shrink-0 px-4 py-2.5 rounded-xl text-sm font-bold bg-blue-600 hover:bg-blue-700 text-white transition active:scale-95">
+          + Pridať
+        </button>
+      </div>
+
+      <!-- Zoznam existujúcich úľov daného stanovišťa -->
+      <div id="hiveListContainer" class="overflow-y-auto custom-scrollbar space-y-2.5 pr-1 flex-grow">
+        <!-- Naplní sa dynamicky cez JS -->
+      </div>
+
+      <div class="flex justify-end pt-2 border-t border-stone-100">
+        <button id="btnDoneHiveModal" type="button" class="px-5 py-2.5 rounded-xl text-sm font-bold bg-stone-800 hover:bg-stone-900 text-white transition active:scale-95">
+          Hotovo
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modálne okno pre potvrdenie zmazania -->
+  <div id="deleteModal" class="fixed inset-0 z-50 hidden bg-stone-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-red-200 max-w-sm w-full p-5 space-y-4">
+      <h3 class="text-lg font-bold text-red-900">Zmazať záznam?</h3>
+      <p class="text-sm text-stone-600">Naozaj chceš natrvalo zmazať túto prehliadku? Túto akciu nie je možné vrátiť späť.</p>
+      <div class="flex justify-end gap-2">
+        <button id="btnCancelDelete" type="button" class="px-4 py-2 rounded-xl text-sm font-medium text-stone-600 hover:bg-stone-100 transition">Zrušiť</button>
+        <button id="btnConfirmDelete" type="button" class="px-4 py-2 rounded-xl text-sm font-bold bg-red-600 hover:bg-red-700 text-white transition">Zmazať</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast kontajner -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2"></div>
+
+  <script>
+    /**
+     * Včelársky denník - hlavná aplikačná logika
+     * Všetky dáta sa ukladajú v localStorage a exportujú cez SheetJS (.xlsx), CSV (;) alebo JSON zálohu.
+     */
+
+    const STORAGE_KEY_RECORDS = 'vcelarsky_dennik_records_v1';
+    const STORAGE_KEY_APIARIES = 'vcelarsky_dennik_apiaries_v1';
+    const STORAGE_KEY_HIVES_MAP = 'vcelarsky_dennik_hives_map_v1';
+    const GOOGLE_SHEETS_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbzyF1ORcOyfjhw9pVo2M4TfEjvu1iVW7sktKbTMO3992ESzxGC0QOb3E0lVkaGVtwGy/exec';
+
+    const DEFAULT_APIARIES = [
+      'Stanovište 1',
+      'Stanovište 2',
+      'Stanovište 3',
+      'Záhrada',
+      'Kočovný voz'
+    ];
+
+    function createDefaultHivesList() {
+      return Array.from({ length: 20 }, (_, i) => `Úľ ${i + 1}`);
+    }
+
+    let apiaries = [];
+    let hivesByApiary = {};
+    let records = [];
+    let editingRecordId = null;
+    let deletingRecordId = null;
+
+    // Pomocná funkcia pre dnešný dátum YYYY-MM-DD
+    function getTodayISO() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    // Formátovanie ISO dátumu na slovenský dd.mm.yyyy
+    function formatDateSK(isoDate) {
+      if (!isoDate) return '';
+      const parts = isoDate.split('-');
+      if (parts.length !== 3) return isoDate;
+      return `${parts[2]}.${parts[1]}.${parts[0]}`;
+    }
+
+    // Toast upozornenia (bez použitia alert())
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const bg = type === 'success' ? 'bg-emerald-700 text-white' :
+                 type === 'warning' ? 'bg-amber-600 text-white' : 'bg-red-600 text-white';
+      toast.className = `toast-enter ${bg} px-4 py-3 rounded-xl shadow-lg text-sm font-semibold flex items-center gap-2`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.3s ease';
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    }
+
+    // Načítanie dát z localStorage
+    function loadData() {
+      try {
+        const storedApiaries = localStorage.getItem(STORAGE_KEY_APIARIES);
+        apiaries = storedApiaries ? JSON.parse(storedApiaries) : [...DEFAULT_APIARIES];
+        if (!Array.isArray(apiaries) || apiaries.length === 0) {
+          apiaries = [...DEFAULT_APIARIES];
+        }
+      } catch {
+        apiaries = [...DEFAULT_APIARIES];
+      }
+
+      try {
+        const storedRecords = localStorage.getItem(STORAGE_KEY_RECORDS);
+        records = storedRecords ? JSON.parse(storedRecords) : [];
+        if (!Array.isArray(records)) records = [];
+      } catch {
+        records = [];
+      }
+
+      try {
+        const storedHives = localStorage.getItem(STORAGE_KEY_HIVES_MAP);
+        hivesByApiary = storedHives ? JSON.parse(storedHives) : {};
+        if (!hivesByApiary || typeof hivesByApiary !== 'object') hivesByApiary = {};
+      } catch {
+        hivesByApiary = {};
+      }
+
+      // Zabezpečíme, aby každé stanovište malo vlastný zoznam úľov
+      apiaries.forEach(ap => {
+        if (!Array.isArray(hivesByApiary[ap]) || hivesByApiary[ap].length === 0) {
+          hivesByApiary[ap] = createDefaultHivesList();
+        }
+      });
+    }
+
+    function saveApiaries() {
+      localStorage.setItem(STORAGE_KEY_APIARIES, JSON.stringify(apiaries));
+    }
+
+    function saveHivesMap() {
+      localStorage.setItem(STORAGE_KEY_HIVES_MAP, JSON.stringify(hivesByApiary));
+    }
+
+    function saveRecords() {
+      localStorage.setItem(STORAGE_KEY_RECORDS, JSON.stringify(records));
+    }
+
+    function getHivesForApiary(apiaryName) {
+      if (!apiaryName) return createDefaultHivesList();
+      if (!Array.isArray(hivesByApiary[apiaryName]) || hivesByApiary[apiaryName].length === 0) {
+        hivesByApiary[apiaryName] = createDefaultHivesList();
+      }
+      return hivesByApiary[apiaryName];
+    }
+
+    // === Záloha (.json) a Obnovenie zálohy (.json) pre Google Disk ===
+    function backupToJson() {
+      const payload = {
+        app: 'Včelársky denník',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        apiaries,
+        hivesByApiary,
+        records
+      };
+
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const filename = `vcelarsky_dennik_zaloha_${getTodayISO()}.json`;
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`Záloha „${filename}“ bola stiahnutá.`);
+    }
+
+    function restoreFromJsonFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = JSON.parse(e.target.result);
+          if (!data || !Array.isArray(data.records)) {
+            showToast('Neplatný súbor zálohy (.json).', 'error');
+            return;
+          }
+
+          if (Array.isArray(data.apiaries) && data.apiaries.length > 0) {
+            apiaries = data.apiaries;
+          }
+          if (data.hivesByApiary && typeof data.hivesByApiary === 'object') {
+            hivesByApiary = data.hivesByApiary;
+          }
+          records = data.records;
+
+          apiaries.forEach(ap => {
+            if (!Array.isArray(hivesByApiary[ap]) || hivesByApiary[ap].length === 0) {
+              hivesByApiary[ap] = createDefaultHivesList();
+            }
+          });
+
+          saveApiaries();
+          saveHivesMap();
+          saveRecords();
+          renderDropdowns();
+          resetForm();
+          renderAll();
+          showToast(`Záloha obnovená (${records.length} záznamov).`);
+        } catch (err) {
+          console.error(err);
+          showToast('Súbor sa nepodarilo načítať. Skontroluj, či ide o platnú .json zálohu.', 'error');
+        }
+      };
+      reader.readAsText(file, 'utf-8');
+    }
+
+    // Naplnenie rozbaľovacích zoznamov stanovíšť a úľov (podľa vybraného stanovišťa)
+    function renderDropdowns() {
+      const topApiary = document.getElementById('topApiary');
+      const filterApiary = document.getElementById('filterApiary');
+      const currentTop = topApiary.value;
+      const currentFilter = filterApiary.value;
+
+      topApiary.innerHTML = '';
+      filterApiary.innerHTML = '<option value="ALL">Všetky stanovištia</option>';
+
+      apiaries.forEach(ap => {
+        const opt1 = new Option(ap, ap);
+        const opt2 = new Option(ap, ap);
+        topApiary.add(opt1);
+        filterApiary.add(opt2);
+      });
+
+      if (apiaries.includes(currentTop)) {
+        topApiary.value = currentTop;
+      } else if (apiaries.length > 0) {
+        topApiary.value = apiaries[0];
+      }
+
+      if (currentFilter === 'ALL' || apiaries.includes(currentFilter)) {
+        filterApiary.value = currentFilter;
+      } else {
+        filterApiary.value = 'ALL';
+      }
+
+      renderHiveDropdowns();
+      renderFilterHiveDropdown();
+    }
+
+    function renderHiveDropdowns() {
+      const selectedApiary = document.getElementById('topApiary').value;
+      const hiveList = getHivesForApiary(selectedApiary);
+      const topHive = document.getElementById('topHive');
+      const formHive = document.getElementById('f_cisloUla');
+      const prevHive = topHive.value || formHive.value;
+
+      topHive.innerHTML = '';
+      formHive.innerHTML = '';
+
+      hiveList.forEach(h => {
+        topHive.add(new Option(h, h));
+        formHive.add(new Option(h, h));
+      });
+
+      if (hiveList.includes(prevHive)) {
+        topHive.value = prevHive;
+        formHive.value = prevHive;
+      } else if (hiveList.length > 0) {
+        topHive.value = hiveList[0];
+        formHive.value = hiveList[0];
+      }
+    }
+
+    function renderFilterHiveDropdown() {
+      const filterApiary = document.getElementById('filterApiary').value;
+      const filterHive = document.getElementById('filterHive');
+      const prevFilterHive = filterHive.value;
+
+      let pool = [];
+      if (filterApiary === 'ALL') {
+        const set = new Set();
+        apiaries.forEach(ap => getHivesForApiary(ap).forEach(h => set.add(h)));
+        records.forEach(r => { if (r.cisloUla) set.add(r.cisloUla); });
+        pool = Array.from(set);
+      } else {
+        pool = [...getHivesForApiary(filterApiary)];
+      }
+
+      filterHive.innerHTML = '<option value="ALL">Všetky úle</option>';
+      pool.forEach(h => filterHive.add(new Option(h, h)));
+
+      if (prevFilterHive === 'ALL' || pool.includes(prevFilterHive)) {
+        filterHive.value = prevFilterHive;
+      } else {
+        filterHive.value = 'ALL';
+      }
+    }
+
+    // Pri zmene stanovišťa hore aktualizujeme zoznam úľov pre dané stanovište
+    document.getElementById('topApiary').addEventListener('change', () => {
+      renderHiveDropdowns();
+    });
+
+    // Synchronizácia výberu úľa hore <-> formulár
+    document.getElementById('topHive').addEventListener('change', (e) => {
+      document.getElementById('f_cisloUla').value = e.target.value;
+    });
+    document.getElementById('f_cisloUla').addEventListener('change', (e) => {
+      document.getElementById('topHive').value = e.target.value;
+    });
+
+    // Reset formulára na predvolené hodnoty
+    function resetForm() {
+      editingRecordId = null;
+      document.getElementById('inspectionForm').reset();
+      document.getElementById('f_datumPrehliadky').value = getTodayISO();
+      document.getElementById('f_cisloUla').value = document.getElementById('topHive').value;
+      document.getElementById('f_sila').value = 'silná';
+      document.getElementById('f_nalada').value = 'kľudné';
+      document.getElementById('f_matkaFarba').value = 'neoznačená';
+      const editBadge = document.getElementById('editModeBadge');
+      if (editBadge) editBadge.classList.add('hidden');
+      const newBadge = document.getElementById('newModeBadge');
+      if (newBadge) newBadge.classList.remove('hidden');
+      document.getElementById('btnSubmitText').textContent = 'Uložiť prehliadku';
+    }
+
+    // Získanie hodnôt z formulára
+    function getFormRecord() {
+      const parseNum = (id) => {
+        const val = document.getElementById(id).value;
+        return val === '' ? '' : Number(val);
+      };
+
+      return {
+        id: editingRecordId || 'rec_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+        stanoviste: document.getElementById('topApiary').value,
+        datumPrehliadky: document.getElementById('f_datumPrehliadky').value,
+        cisloUla: document.getElementById('f_cisloUla').value,
+        nalada: document.getElementById('f_nalada').value,
+        sila: document.getElementById('f_sila').value,
+        matka: document.getElementById('f_matka').checked,
+        matkaLinia: document.getElementById('f_matkaLinia').value.trim(),
+        matkaFarba: document.getElementById('f_matkaFarba').value,
+        matecniky: document.getElementById('f_matecniky').checked,
+        vajicka: document.getElementById('f_vajicka').checked,
+        plodOtvoreny: document.getElementById('f_plodOtvoreny').checked,
+        plodZatvoreny: document.getElementById('f_plodZatvoreny').checked,
+        plodTrudi: document.getElementById('f_plodTrudi').checked,
+        sladina: document.getElementById('f_sladina').checked,
+        medZavieckovany: document.getElementById('f_medZavieckovany').checked,
+        perga: document.getElementById('f_perga').checked,
+        kolkoNadstavkov: parseNum('f_kolkoNadstavkov'),
+        kolkoRamikov: parseNum('f_kolkoRamikov'),
+        ramikySPlodom: parseNum('f_ramikySPlodom'),
+        ramikySMedom: parseNum('f_ramikySMedom'),
+        ramikySPelom: parseNum('f_ramikySPelom'),
+        noveMedzisteny: parseNum('f_noveMedzisteny'),
+        pozorPoznamka: document.getElementById('f_pozorPoznamka').value.trim(),
+        medobranieDatum: document.getElementById('f_medobranieDatum').value,
+        pocetZavieckovanych: parseNum('f_pocetZavieckovanych'),
+        mnozstvoMedu: parseNum('f_mnozstvoMedu')
+      };
+    }
+
+    // Naplnenie formulára pre úpravu záznamu
+    function editRecord(id) {
+      const rec = records.find(r => r.id === id);
+      if (!rec) return;
+      editingRecordId = rec.id;
+
+      // Ak stanovište zo záznamu chýba v zozname, doplníme ho
+      if (!apiaries.includes(rec.stanoviste)) {
+        apiaries.push(rec.stanoviste);
+        saveApiaries();
+        renderDropdowns();
+      }
+
+      document.getElementById('topApiary').value = rec.stanoviste;
+      const recHives = getHivesForApiary(rec.stanoviste);
+      if (rec.cisloUla && !recHives.includes(rec.cisloUla)) {
+        recHives.push(rec.cisloUla);
+        saveHivesMap();
+      }
+      renderHiveDropdowns();
+      document.getElementById('topHive').value = rec.cisloUla;
+      document.getElementById('f_datumPrehliadky').value = rec.datumPrehliadky || '';
+      document.getElementById('f_cisloUla').value = rec.cisloUla || recHives[0] || 'Úľ 1';
+      document.getElementById('f_nalada').value = rec.nalada || 'kľudné';
+      document.getElementById('f_sila').value = rec.sila || 'stredná';
+      document.getElementById('f_matka').checked = !!rec.matka;
+      document.getElementById('f_matkaLinia').value = rec.matkaLinia || '';
+      document.getElementById('f_matkaFarba').value = rec.matkaFarba || 'neoznačená';
+      document.getElementById('f_matecniky').checked = !!rec.matecniky;
+      document.getElementById('f_vajicka').checked = !!rec.vajicka;
+      document.getElementById('f_plodOtvoreny').checked = !!rec.plodOtvoreny;
+      document.getElementById('f_plodZatvoreny').checked = !!rec.plodZatvoreny;
+      document.getElementById('f_plodTrudi').checked = !!rec.plodTrudi;
+      document.getElementById('f_sladina').checked = !!rec.sladina;
+      document.getElementById('f_medZavieckovany').checked = !!rec.medZavieckovany;
+      document.getElementById('f_perga').checked = !!rec.perga;
+      document.getElementById('f_kolkoNadstavkov').value = rec.kolkoNadstavkov !== '' ? rec.kolkoNadstavkov : '';
+      document.getElementById('f_kolkoRamikov').value = rec.kolkoRamikov !== '' ? rec.kolkoRamikov : '';
+      document.getElementById('f_ramikySPlodom').value = rec.ramikySPlodom !== '' ? rec.ramikySPlodom : '';
+      document.getElementById('f_ramikySMedom').value = rec.ramikySMedom !== '' ? rec.ramikySMedom : '';
+      document.getElementById('f_ramikySPelom').value = rec.ramikySPelom !== '' ? rec.ramikySPelom : '';
+      document.getElementById('f_noveMedzisteny').value = rec.noveMedzisteny !== '' ? rec.noveMedzisteny : '';
+      document.getElementById('f_pozorPoznamka').value = rec.pozorPoznamka || '';
+      document.getElementById('f_medobranieDatum').value = rec.medobranieDatum || '';
+      document.getElementById('f_pocetZavieckovanych').value = rec.pocetZavieckovanych !== '' ? rec.pocetZavieckovanych : '';
+      document.getElementById('f_mnozstvoMedu').value = rec.mnozstvoMedu !== '' ? rec.mnozstvoMedu : '';
+
+      const editBadge = document.getElementById('editModeBadge');
+      if (editBadge) editBadge.classList.remove('hidden');
+      const newBadge = document.getElementById('newModeBadge');
+      if (newBadge) newBadge.classList.add('hidden');
+      document.getElementById('btnSubmitText').textContent = 'Uložiť zmeny';
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      showToast('Záznam načítaný na úpravu', 'warning');
+    }
+
+    // Aktualizácia štatistík a tabuľky histórie
+    function renderAll() {
+      const fApiary = document.getElementById('filterApiary').value;
+      const fHive = document.getElementById('filterHive').value;
+
+      const filtered = records.filter(r => {
+        const matchApiary = fApiary === 'ALL' || r.stanoviste === fApiary;
+        const matchHive = fHive === 'ALL' || r.cisloUla === fHive;
+        return matchApiary && matchHive;
+      });
+
+      // KPI štatistiky (zo všetkých uložených prehliadok)
+      document.getElementById('statTotalInspections').textContent = records.length;
+      const totalHoney = records.reduce((sum, r) => sum + (Number(r.mnozstvoMedu) || 0), 0);
+      document.getElementById('statTotalHoney').textContent = `${totalHoney.toFixed(2)} kg`;
+
+      const broodRecords = records.filter(r => r.ramikySPlodom !== '' && !isNaN(Number(r.ramikySPlodom)));
+      const avgBrood = broodRecords.length
+        ? broodRecords.reduce((sum, r) => sum + Number(r.ramikySPlodom), 0) / broodRecords.length
+        : 0;
+      document.getElementById('statAvgBrood').textContent = avgBrood.toFixed(1);
+
+      // Tabuľka
+      const tbody = document.getElementById('recordsTableBody');
+      const emptyState = document.getElementById('emptyState');
+      tbody.innerHTML = '';
+
+      if (filtered.length === 0) {
+        emptyState.classList.remove('hidden');
+        return;
+      }
+      emptyState.classList.add('hidden');
+
+      filtered.forEach(r => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-amber-50/50 transition';
+
+        // Zoznam odškrtnutých znakov
+        const checks = [];
+        if (r.matecniky) checks.push('Matečníky');
+        if (r.vajicka) checks.push('Vajíčka');
+        if (r.plodOtvoreny) checks.push('Plod otv.');
+        if (r.plodZatvoreny) checks.push('Plod zatv.');
+        if (r.plodTrudi) checks.push('Trúdi plod');
+        if (r.sladina) checks.push('Sladina');
+        if (r.medZavieckovany) checks.push('Zav. med');
+        if (r.perga) checks.push('Perga');
+
+        const badgesHtml = checks.length > 0
+          ? checks.map(c => `<span class="inline-block bg-amber-100 text-amber-900 text-[11px] font-medium px-2 py-0.5 rounded-md mr-1 mb-1">${c}</span>`).join('')
+          : '<span class="text-xs text-stone-400">—</span>';
+
+        const pozorHtml = r.pozorPoznamka
+          ? `<div class="mt-1 inline-flex items-center gap-1 bg-red-100 text-red-800 border border-red-200 text-[11px] font-bold px-2 py-0.5 rounded-md">⚠ ${escapeHtml(r.pozorPoznamka)}</div>`
+          : '';
+
+        const matkaColorDot = {
+          'modrá': 'bg-blue-500',
+          'biela': 'bg-white border border-stone-400',
+          'žltá': 'bg-yellow-400',
+          'červená': 'bg-red-500',
+          'zelená': 'bg-emerald-500',
+          'neoznačená': 'bg-stone-300'
+        }[r.matkaFarba] || 'bg-stone-300';
+
+        tr.innerHTML = `
+          <td class="px-4 py-3 font-semibold text-stone-800 whitespace-nowrap">${escapeHtml(r.stanoviste)}</td>
+          <td class="px-3 py-3 font-bold text-blue-800 whitespace-nowrap">${escapeHtml(r.cisloUla)}</td>
+          <td class="px-3 py-3 text-stone-600 whitespace-nowrap">${formatDateSK(r.datumPrehliadky)}</td>
+          <td class="px-3 py-3 whitespace-nowrap">
+            <div class="text-xs font-semibold text-stone-800">${escapeHtml(r.nalada)}</div>
+            <div class="text-xs text-stone-500">${escapeHtml(r.sila)}</div>
+          </td>
+          <td class="px-3 py-3 whitespace-nowrap">
+            <div class="flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full inline-block ${matkaColorDot}"></span>
+              <span class="text-xs font-semibold">${r.matka ? 'Áno' : 'Nie'}</span>
+            </div>
+            ${r.matkaLinia ? `<div class="text-[11px] text-stone-500">${escapeHtml(r.matkaLinia)}</div>` : ''}
+          </td>
+          <td class="px-3 py-3 max-w-[240px]">${badgesHtml}${pozorHtml}</td>
+          <td class="px-3 py-3 text-center whitespace-nowrap text-xs font-medium text-stone-700">
+            ${r.kolkoNadstavkov !== '' ? r.kolkoNadstavkov : '-'} / ${r.kolkoRamikov !== '' ? r.kolkoRamikov : '-'}
+          </td>
+          <td class="px-3 py-3 text-center whitespace-nowrap text-xs font-medium text-stone-700">
+            ${r.ramikySPlodom !== '' ? r.ramikySPlodom : '-'} / ${r.ramikySMedom !== '' ? r.ramikySMedom : '-'} / ${r.ramikySPelom !== '' ? r.ramikySPelom : '-'}
+          </td>
+          <td class="px-3 py-3 text-right whitespace-nowrap">
+            ${r.mnozstvoMedu !== '' ? `<span class="font-bold text-amber-700">${Number(r.mnozstvoMedu).toFixed(2)} kg</span>` : '<span class="text-stone-400">—</span>'}
+            ${r.medobranieDatum ? `<div class="text-[11px] text-stone-500">${formatDateSK(r.medobranieDatum)}</div>` : ''}
+          </td>
+          <td class="px-4 py-3 text-right whitespace-nowrap space-x-1">
+            <button type="button" onclick="editRecord('${r.id}')" class="text-xs font-semibold text-blue-700 hover:bg-blue-50 px-2.5 py-1.5 rounded-lg transition">Upraviť</button>
+            <button type="button" onclick="askDeleteRecord('${r.id}')" class="text-xs font-semibold text-red-600 hover:bg-red-50 px-2.5 py-1.5 rounded-lg transition">Zmazať</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // Export údajov: spoločný riadkovací helper (Stanovište + presných 24 stĺpcov)
+    function getExportRows() {
+      const headers = [
+        'Stanovište',
+        'dátum prehliadky',
+        'číslo úľa',
+        'nálada včelstva',
+        'sila rodiny',
+        'matka',
+        'matka - línia',
+        'matka - farba',
+        'matečníky',
+        'vajíčka',
+        'plod otvorený',
+        'plod zatvorený',
+        'plod trúdi',
+        'sladina',
+        'med zaviečkovaný',
+        'perga',
+        'koľko nádstavkov',
+        'koľko rámikov',
+        'rámiky s plodom',
+        'rámiky s medom',
+        'rámiky s peľom',
+        'nové medzisteny',
+        'POZOR - poznámka',
+        'medobranie - dátum',
+        'počet zaviečkovaných rámikov',
+        'množstvo vytočeného medu'
+      ];
+
+      const yesNo = (val) => val ? 'Áno' : 'Nie';
+
+      const rows = records.map(r => [
+        r.stanoviste || '',
+        formatDateSK(r.datumPrehliadky),
+        r.cisloUla || '',
+        r.nalada || '',
+        r.sila || '',
+        yesNo(r.matka),
+        r.matkaLinia || '',
+        r.matkaFarba || '',
+        yesNo(r.matecniky),
+        yesNo(r.vajicka),
+        yesNo(r.plodOtvoreny),
+        yesNo(r.plodZatvoreny),
+        yesNo(r.plodTrudi),
+        yesNo(r.sladina),
+        yesNo(r.medZavieckovany),
+        yesNo(r.perga),
+        r.kolkoNadstavkov !== '' ? Number(r.kolkoNadstavkov) : '',
+        r.kolkoRamikov !== '' ? Number(r.kolkoRamikov) : '',
+        r.ramikySPlodom !== '' ? Number(r.ramikySPlodom) : '',
+        r.ramikySMedom !== '' ? Number(r.ramikySMedom) : '',
+        r.ramikySPelom !== '' ? Number(r.ramikySPelom) : '',
+        r.noveMedzisteny !== '' ? Number(r.noveMedzisteny) : '',
+        r.pozorPoznamka || '',
+        formatDateSK(r.medobranieDatum),
+        r.pocetZavieckovanych !== '' ? Number(r.pocetZavieckovanych) : '',
+        r.mnozstvoMedu !== '' ? Number(r.mnozstvoMedu) : ''
+      ]);
+
+      return { headers, rows };
+    }
+
+    // Export do skutočného Excel súboru (.xlsx)
+    function exportToExcel() {
+      if (records.length === 0) {
+        showToast('Nie sú žiadne záznamy na export.', 'warning');
+        return;
+      }
+      try {
+        if (typeof XLSX === 'undefined') {
+          showToast('Knižnica pre Excel sa nenačítala. Skús export do CSV.', 'error');
+          return;
+        }
+        const { headers, rows } = getExportRows();
+        const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+        ws['!cols'] = headers.map(h => ({ wch: Math.max(h.length + 3, 14) }));
+
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Prehliadky úľov');
+
+        const filename = `vcelarsky_dennik_${getTodayISO()}.xlsx`;
+        XLSX.writeFile(wb, filename);
+        showToast(`Excel súbor „${filename}“ bol stiahnutý.`);
+      } catch (err) {
+        console.error(err);
+        showToast('Chyba pri exporte do Excelu.', 'error');
+      }
+    }
+
+    // Export do CSV s bodkočiarkou (;) a UTF-8 BOM pre slovenský Excel
+    function exportToCsv() {
+      if (records.length === 0) {
+        showToast('Nie sú žiadne záznamy na export.', 'warning');
+        return;
+      }
+      const { headers, rows } = getExportRows();
+      const escapeCsv = (val) => {
+        const s = String(val ?? '');
+        if (s.includes(';') || s.includes('"') || s.includes('\n')) {
+          return `"${s.replace(/"/g, '""')}"`;
+        }
+        return s;
+      };
+
+      const csvContent = '\uFEFF' + [headers, ...rows]
+        .map(row => row.map(escapeCsv).join(';'))
+        .join('\r\n');
+
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `vcelarsky_dennik_${getTodayISO()}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('CSV súbor bol stiahnutý.');
+    }
+
+    // Potvrdenie zmazania záznamu
+    function askDeleteRecord(id) {
+      deletingRecordId = id;
+      document.getElementById('deleteModal').classList.remove('hidden');
+    }
+
+    document.getElementById('btnCancelDelete').addEventListener('click', () => {
+      deletingRecordId = null;
+      document.getElementById('deleteModal').classList.add('hidden');
+    });
+
+    document.getElementById('btnConfirmDelete').addEventListener('click', () => {
+      if (deletingRecordId) {
+        records = records.filter(r => r.id !== deletingRecordId);
+        if (editingRecordId === deletingRecordId) {
+          resetForm();
+        }
+        saveRecords();
+        renderAll();
+        showToast('Záznam bol zmazaný.', 'warning');
+      }
+      deletingRecordId = null;
+      document.getElementById('deleteModal').classList.add('hidden');
+    });
+
+    // Premenovanie existujúceho stanovišťa a aktualizácia všetkých prehliadok
+    function renameApiary(index, rawNewName) {
+      const newName = rawNewName.trim();
+      const oldName = apiaries[index];
+      if (!oldName) return;
+
+      if (!newName) {
+        showToast('Názov stanovišťa nemôže byť prázdny.', 'warning');
+        renderApiaryManagerList();
+        return;
+      }
+
+      if (newName === oldName) {
+        renderApiaryManagerList();
+        return;
+      }
+
+      const duplicateIndex = apiaries.findIndex((name, idx) => idx !== index && name.toLowerCase() === newName.toLowerCase());
+      if (duplicateIndex !== -1) {
+        showToast(`Stanovište „${newName}“ už existuje.`, 'warning');
+        renderApiaryManagerList();
+        return;
+      }
+
+      const prevTopApiary = document.getElementById('topApiary').value;
+      const prevFilterApiary = document.getElementById('filterApiary').value;
+
+      apiaries[index] = newName;
+      hivesByApiary[newName] = getHivesForApiary(oldName);
+      delete hivesByApiary[oldName];
+      records = records.map(r => r.stanoviste === oldName ? { ...r, stanoviste: newName } : r);
+
+      saveApiaries();
+      saveHivesMap();
+      saveRecords();
+      renderDropdowns();
+
+      if (prevTopApiary === oldName) {
+        document.getElementById('topApiary').value = newName;
+      }
+      if (prevFilterApiary === oldName) {
+        document.getElementById('filterApiary').value = newName;
+      }
+
+      renderApiaryManagerList();
+      renderAll();
+      showToast(`Stanovište premenované na „${newName}“.`);
+    }
+
+    // Zmazanie stanovišťa zo zoznamu (existujúce prehliadky zostávajú zachované)
+    function deleteApiary(index) {
+      const targetName = apiaries[index];
+      if (!targetName) return;
+
+      if (apiaries.length <= 1) {
+        showToast('Musí zostať aspoň jedno stanovište.', 'warning');
+        return;
+      }
+
+      const prevFilterApiary = document.getElementById('filterApiary').value;
+      apiaries.splice(index, 1);
+      delete hivesByApiary[targetName];
+      saveApiaries();
+      saveHivesMap();
+      renderDropdowns();
+
+      if (prevFilterApiary === targetName) {
+        document.getElementById('filterApiary').value = 'ALL';
+      }
+
+      renderApiaryManagerList();
+      renderAll();
+      showToast(`Stanovište „${targetName}“ bolo odstránené zo zoznamu.`, 'warning');
+    }
+
+    // Vykreslenie zoznamu stanovíšť v modálnom okne pre rýchlu editáciu
+    function renderApiaryManagerList() {
+      const container = document.getElementById('apiaryListContainer');
+      container.innerHTML = '';
+
+      apiaries.forEach((name, index) => {
+        const count = records.filter(r => r.stanoviste === name).length;
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-2 bg-stone-50 hover:bg-amber-50/60 border border-stone-200 rounded-xl p-2 transition';
+
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.value = name;
+        input.title = 'Klikni a prepíš názov stanovišťa';
+        input.className = 'flex-grow min-w-0 bg-white border border-stone-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/30 rounded-lg px-3 py-1.5 text-sm font-semibold text-stone-800 focus:outline-none';
+
+        // Uloženie pri opustení poľa alebo stlačení Enter
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            input.blur();
+          } else if (e.key === 'Escape') {
+            input.value = name;
+            input.blur();
+          }
+        });
+        input.addEventListener('blur', () => {
+          renameApiary(index, input.value);
+        });
+
+        const badge = document.createElement('span');
+        badge.className = 'shrink-0 text-[11px] font-semibold bg-amber-100 text-amber-900 px-2 py-1 rounded-md';
+        badge.textContent = `${count} ${count === 1 ? 'záznam' : (count >= 2 && count <= 4 ? 'záznamy' : 'záznamov')}`;
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.title = 'Zmazať stanovište';
+        delBtn.className = 'shrink-0 text-xs font-semibold text-red-600 hover:bg-red-50 px-2.5 py-1.5 rounded-lg transition';
+        delBtn.textContent = 'Zmazať';
+        delBtn.addEventListener('click', () => deleteApiary(index));
+
+        row.appendChild(input);
+        row.appendChild(badge);
+        row.appendChild(delBtn);
+        container.appendChild(row);
+      });
+    }
+
+    // Otvorenie a zatváranie správcu stanovíšť
+    function openApiaryModal() {
+      document.getElementById('newApiaryInput').value = '';
+      renderApiaryManagerList();
+      document.getElementById('apiaryModal').classList.remove('hidden');
+      document.getElementById('newApiaryInput').focus();
+    }
+
+    function closeApiaryModal() {
+      document.getElementById('apiaryModal').classList.add('hidden');
+    }
+
+    document.getElementById('btnManageApiaries').addEventListener('click', openApiaryModal);
+    document.getElementById('btnCloseApiaryModal').addEventListener('click', closeApiaryModal);
+    document.getElementById('btnDoneApiaryModal').addEventListener('click', closeApiaryModal);
+
+    document.getElementById('newApiaryInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        document.getElementById('btnSaveApiary').click();
+      }
+    });
+
+    document.getElementById('btnSaveApiary').addEventListener('click', () => {
+      const val = document.getElementById('newApiaryInput').value.trim();
+      if (!val) return;
+      if (!apiaries.includes(val)) {
+        apiaries.push(val);
+        hivesByApiary[val] = createDefaultHivesList();
+        saveApiaries();
+        saveHivesMap();
+        renderDropdowns();
+        renderApiaryManagerList();
+      }
+      document.getElementById('topApiary').value = val;
+      renderHiveDropdowns();
+      document.getElementById('newApiaryInput').value = '';
+      showToast(`Stanovište „${val}“ bolo pridané.`);
+    });
+
+    // === Správa úľov pre aktuálne vybrané stanovište ===
+    function renameHive(apiaryName, index, rawNewName) {
+      const newName = rawNewName.trim();
+      const list = getHivesForApiary(apiaryName);
+      const oldName = list[index];
+      if (!oldName) return;
+
+      if (!newName) {
+        showToast('Názov/číslo úľa nemôže byť prázdne.', 'warning');
+        renderHiveManagerList();
+        return;
+      }
+
+      if (newName === oldName) {
+        renderHiveManagerList();
+        return;
+      }
+
+      const duplicateIndex = list.findIndex((name, idx) => idx !== index && name.toLowerCase() === newName.toLowerCase());
+      if (duplicateIndex !== -1) {
+        showToast(`Úľ „${newName}“ už na tomto stanovišti existuje.`, 'warning');
+        renderHiveManagerList();
+        return;
+      }
+
+      const prevTopHive = document.getElementById('topHive').value;
+      const prevFilterHive = document.getElementById('filterHive').value;
+
+      list[index] = newName;
+      records = records.map(r => (r.stanoviste === apiaryName && r.cisloUla === oldName) ? { ...r, cisloUla: newName } : r);
+
+      saveHivesMap();
+      saveRecords();
+      renderHiveDropdowns();
+      renderFilterHiveDropdown();
+
+      if (prevTopHive === oldName) {
+        document.getElementById('topHive').value = newName;
+        document.getElementById('f_cisloUla').value = newName;
+      }
+      if (prevFilterHive === oldName) {
+        document.getElementById('filterHive').value = newName;
+      }
+
+      renderHiveManagerList();
+      renderAll();
+      showToast(`Úľ premenovaný na „${newName}“.`);
+    }
+
+    function deleteHive(apiaryName, index) {
+      const list = getHivesForApiary(apiaryName);
+      const targetName = list[index];
+      if (!targetName) return;
+
+      if (list.length <= 1) {
+        showToast('Na stanovišti musí zostať aspoň jeden úľ.', 'warning');
+        return;
+      }
+
+      const prevFilterHive = document.getElementById('filterHive').value;
+      list.splice(index, 1);
+      saveHivesMap();
+      renderHiveDropdowns();
+      renderFilterHiveDropdown();
+
+      if (prevFilterHive === targetName) {
+        document.getElementById('filterHive').value = 'ALL';
+      }
+
+      renderHiveManagerList();
+      renderAll();
+      showToast(`Úľ „${targetName}“ bol odstránený zo zoznamu stanovišťa.`, 'warning');
+    }
+
+    function renderHiveManagerList() {
+      const apiaryName = document.getElementById('topApiary').value;
+      const container = document.getElementById('hiveListContainer');
+      document.getElementById('hiveModalApiaryName').textContent = apiaryName;
+      container.innerHTML = '';
+
+      const list = getHivesForApiary(apiaryName);
+      list.forEach((name, index) => {
+        const count = records.filter(r => r.stanoviste === apiaryName && r.cisloUla === name).length;
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-2 bg-stone-50 hover:bg-blue-50/60 border border-stone-200 rounded-xl p-2 transition';
+
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.value = name;
+        input.title = 'Klikni a prepíš názov/číslo úľa';
+        input.className = 'flex-grow min-w-0 bg-white border border-stone-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 rounded-lg px-3 py-1.5 text-sm font-semibold text-stone-800 focus:outline-none';
+
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            input.blur();
+          } else if (e.key === 'Escape') {
+            input.value = name;
+            input.blur();
+          }
+        });
+        input.addEventListener('blur', () => {
+          renameHive(apiaryName, index, input.value);
+        });
+
+        const badge = document.createElement('span');
+        badge.className = 'shrink-0 text-[11px] font-semibold bg-blue-100 text-blue-900 px-2 py-1 rounded-md';
+        badge.textContent = `${count} ${count === 1 ? 'záznam' : (count >= 2 && count <= 4 ? 'záznamy' : 'záznamov')}`;
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.title = 'Zmazať úľ';
+        delBtn.className = 'shrink-0 text-xs font-semibold text-red-600 hover:bg-red-50 px-2.5 py-1.5 rounded-lg transition';
+        delBtn.textContent = 'Zmazať';
+        delBtn.addEventListener('click', () => deleteHive(apiaryName, index));
+
+        row.appendChild(input);
+        row.appendChild(badge);
+        row.appendChild(delBtn);
+        container.appendChild(row);
+      });
+    }
+
+    function openHiveModal() {
+      document.getElementById('newHiveInput').value = '';
+      renderHiveManagerList();
+      document.getElementById('hiveModal').classList.remove('hidden');
+      document.getElementById('newHiveInput').focus();
+    }
+
+    function closeHiveModal() {
+      document.getElementById('hiveModal').classList.add('hidden');
+    }
+
+    document.getElementById('btnManageHives').addEventListener('click', openHiveModal);
+    document.getElementById('btnCloseHiveModal').addEventListener('click', closeHiveModal);
+    document.getElementById('btnDoneHiveModal').addEventListener('click', closeHiveModal);
+
+    document.getElementById('newHiveInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        document.getElementById('btnSaveHive').click();
+      }
+    });
+
+    document.getElementById('btnSaveHive').addEventListener('click', () => {
+      const apiaryName = document.getElementById('topApiary').value;
+      const val = document.getElementById('newHiveInput').value.trim();
+      if (!val) return;
+      const list = getHivesForApiary(apiaryName);
+      if (!list.includes(val)) {
+        list.push(val);
+        saveHivesMap();
+        renderHiveDropdowns();
+        renderFilterHiveDropdown();
+        renderHiveManagerList();
+      }
+      document.getElementById('topHive').value = val;
+      document.getElementById('f_cisloUla').value = val;
+      document.getElementById('newHiveInput').value = '';
+      showToast(`Úľ „${val}“ bol pridaný na stanovište „${apiaryName}“.`);
+    });
+
+    // Odoslanie záznamu do Google Tabuľky cez Google Apps Script (s podporou no-cors)
+    async function syncRecordToGoogleSheets(record) {
+      if (!GOOGLE_SHEETS_WEBHOOK_URL) return;
+      try {
+        const payload = {
+          ...record,
+          datumPrehliadky: formatDateSK(record.datumPrehliadky),
+          medobranieDatum: formatDateSK(record.medobranieDatum)
+        };
+        await fetch(GOOGLE_SHEETS_WEBHOOK_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+        showToast('Odoslané aj do Google Tabuľky na Disku.', 'success');
+      } catch (err) {
+        console.error('Chyba pri odosielaní do Google Sheets:', err);
+        showToast('Uložené lokálne, ale odoslanie do Google Tabuľky zlyhalo.', 'warning');
+      }
+    }
+
+    // Odoslanie formulára
+    document.getElementById('inspectionForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const record = getFormRecord();
+
+      if (editingRecordId) {
+        const idx = records.findIndex(r => r.id === editingRecordId);
+        if (idx !== -1) records[idx] = record;
+        showToast('Zmeny boli úspešne uložené!');
+      } else {
+        records.unshift(record); // Najnovší záznam na vrch
+        showToast('Prehliadka bola uložená do denníka!');
+      }
+
+      saveRecords();
+      syncRecordToGoogleSheets(record);
+      resetForm();
+      renderAll();
+    });
+
+    document.getElementById('btnResetForm').addEventListener('click', resetForm);
+    const btnCancelEdit = document.getElementById('btnCancelEdit');
+    if (btnCancelEdit) btnCancelEdit.addEventListener('click', resetForm);
+
+    // Filtre
+    document.getElementById('filterApiary').addEventListener('change', () => {
+      renderFilterHiveDropdown();
+      renderAll();
+    });
+    document.getElementById('filterHive').addEventListener('change', renderAll);
+
+    // Tlačidlá exportu
+    document.getElementById('btnExportXlsxTop').addEventListener('click', exportToExcel);
+    document.getElementById('btnExportXlsxBottom').addEventListener('click', exportToExcel);
+    document.getElementById('btnExportCsvTop').addEventListener('click', exportToCsv);
+    document.getElementById('btnExportCsvBottom').addEventListener('click', exportToCsv);
+
+    // Tlačidlá zálohy a obnovy (.json)
+    document.getElementById('btnBackupJson').addEventListener('click', backupToJson);
+    document.getElementById('btnRestoreJson').addEventListener('click', () => {
+      document.getElementById('restoreJsonInput').click();
+    });
+    document.getElementById('restoreJsonInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      restoreFromJsonFile(file);
+      e.target.value = '';
+    });
+
+    // Inicializácia aplikácie
+    window.addEventListener('DOMContentLoaded', () => {
+      loadData();
+      renderDropdowns();
+      resetForm();
+      renderAll();
+    });
+  </script>
+</body>
+</html>
